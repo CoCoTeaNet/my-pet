@@ -216,8 +216,22 @@ async function submit() {
     <div class="field-item">
       <label class="field-label">性别</label>
       <div class="chip-group">
-        <button type="button" class="chip" :class="{ 'chip-active': form.gender === 'male' }" @click="form.gender = 'male'">公</button>
-        <button type="button" class="chip" :class="{ 'chip-active': form.gender === 'female' }" @click="form.gender = 'female'">母</button>
+        <button
+          type="button"
+          class="gender-chip gender-chip-male"
+          :class="{ active: form.gender === 'male' }"
+          @click="form.gender = 'male'"
+        >
+          <span class="gender-symbol">♂</span>男孩
+        </button>
+        <button
+          type="button"
+          class="gender-chip gender-chip-female"
+          :class="{ active: form.gender === 'female' }"
+          @click="form.gender = 'female'"
+        >
+          <span class="gender-symbol">♀</span>女孩
+        </button>
       </div>
     </div>
 
@@ -277,6 +291,39 @@ async function submit() {
 
 .required {
   color: var(--danger);
+}
+
+.gender-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 18px;
+  border-radius: 999px;
+  font-size: 14px;
+  background: #f5f5f5;
+  color: var(--text-mid);
+  border: 1px solid transparent;
+  transition: background 0.15s cubic-bezier(0.4, 0, 0.2, 1), color 0.15s cubic-bezier(0.4, 0, 0.2, 1),
+    border-color 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.gender-chip .gender-symbol {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.gender-chip-male.active {
+  background: #eef4ff;
+  color: #3f74d1;
+  border-color: #c9dcff;
+  font-weight: 500;
+}
+
+.gender-chip-female.active {
+  background: #fdf0f4;
+  color: #cf5f82;
+  border-color: #f7ccd9;
+  font-weight: 500;
 }
 
 .field-hint {

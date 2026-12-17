@@ -28,7 +28,7 @@ func Open(dbPath string) (*gorm.DB, error) {
 	}
 	sqlDB.SetMaxOpenConns(1)
 	if err := g.AutoMigrate(&model.Pet{}, &model.FeedRecord{}, &model.Reminder{},
-		&model.LogEntry{}, &model.User{}, &model.Setting{}); err != nil {
+		&model.LogEntry{}, &model.User{}, &model.RefreshToken{}, &model.Setting{}); err != nil {
 		return nil, err
 	}
 	seed(g)

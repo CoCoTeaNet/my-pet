@@ -6,7 +6,7 @@ import api from '@/api'
 import type { FeedGroup, FoodType, LogEntry, Pet } from '@/types'
 import { useUiStore } from '@/stores/ui'
 import { resolveUrl } from '@/platform'
-import { ageText, formatDate, formatRelative, genderText } from '@/utils/time'
+import { ageText, formatDate, formatRelative, genderSymbol, genderText } from '@/utils/time'
 import PetFormModal from '@/components/PetFormModal.vue'
 
 const props = defineProps<{ petId: string; embedded?: boolean }>()
@@ -29,12 +29,10 @@ const FOOD_LABEL: Record<FoodType, string> = { dry: '干粮', wet: '湿粮', tre
 
 const activities = ref<{ time: string; text: string }[]>([])
 
-const genderAgeLine = computed(() => {
+const ageLine = computed(() => {
   const p = pet.value
   if (!p) return ''
-  const parts = [genderText(p.gender)]
-  parts.push(p.birth_date ? ageText(p.birth_date) : '年龄未知')
-  return parts.filter(Boolean).join(' · ')
+  return p.birth_date ? ageText(p.birth_date) : '年龄未知'
 })
 
 const datesLine = computed(() => {
@@ -135,8 +133,11 @@ function confirmDelete() {
         <div class="hero-info">
           <div class="hero-name">{{ pet.name }}</div>
           <div class="hero-meta">{{ pet.breed || '品种未填写' }}</div>
-          <div class="hero-meta">
-            {{ genderAgeLine }}
+          <div class="hero-meta hero-meta-row">
+            <span v-if="pet.gender" class="gender-pill" :class="`gender-pill-${pet.gender}`">
+              <span class="gender-symbol">{{ genderSymbol(pet.gender) }}</span>{{ genderText(pet.gender) }}
+            </span>
+            <span>{{ ageLine }}</span>
             <button v-if="!pet.birth_date" type="button" class="inline-link" @click="showForm = true">设置生日</button>
           </div>
           <div v-if="datesLine" class="hero-meta">{{ datesLine }}</div>
@@ -243,6 +244,39 @@ function confirmDelete() {
   font-size: 14px;
   color: var(--text-mid);
   margin-top: 2px;
+}
+
+.hero-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gender-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+.gender-pill-male {
+  background: #eef4ff;
+  color: #4a7dd6;
+}
+
+.gender-pill-female {
+  background: #fdf0f4;
+  color: #d46687;
+}
+
+.gender-symbol {
+  font-size: 13px;
+  line-height: 1;
 }
 
 .inline-link {

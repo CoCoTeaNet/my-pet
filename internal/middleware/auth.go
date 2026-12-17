@@ -1,6 +1,9 @@
 package middleware
 
 import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
 	"strings"
 	"time"
@@ -12,6 +15,13 @@ import (
 )
 
 var JWTSecret = []byte("my-pet-secret-key-2026")
+
+const (
+	// AccessTokenTTL 访问令牌有效期（短效，过期后由 refresh token 静默续期）
+	AccessTokenTTL = 24 * time.Hour
+	// RefreshTokenTTL 刷新令牌有效期（滑动续期，只要在有效期内使用就自动顺延）
+	RefreshTokenTTL = 60 * 24 * time.Hour
+)
 
 type Claims struct {
 	UserID   string `json:"uid"`
@@ -26,11 +36,27 @@ func GenerateToken(u *model.User) (string, error) {
 		Username: u.Username,
 		Role:     u.Role,
 		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(24 * time.Hour)),
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(AccessTokenTTL)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 		},
 	}
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(JWTSecret)
+}
+
+// GenerateRefreshToken 生成随机刷新令牌（返回明文与入库用的哈希）
+func GenerateRefreshToken() (raw string, hash string, err error) {
+	b := make([]byte, 32)
+	if _, err = rand.Read(b); err != nil {
+		return "", "", err
+	}
+	raw = hex.EncodeToString(b)
+	return raw, HashToken(raw), nil
+}
+
+// HashToken 刷新令牌只保存 SHA-256 哈希，数据库泄露也无法直接冒用
+func HashToken(raw string) string {
+	sum := sha256.Sum256([]byte(raw))
+	return hex.EncodeToString(sum[:])
 }
 
 func currentUser(c *gin.Context) *Claims {

@@ -105,7 +105,103 @@ func (h *Handler) Login(c *gin.Context) {
 		h.fail(c, http.StatusInternalServerError, "登录凭证生成失败，请重试")
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"token": token, "user": user})
+	refreshToken, err := h.issueRefreshToken(user.ID)
+	if err != nil {
+		h.fail(c, http.StatusInternalServerError, "登录凭证生成失败，请重试")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"token": token, "refresh_token": refreshToken, "user": user})
+}
+
+func (h *Handler) issueRefreshToken(userID string) (string, error) {
+	raw, hash, err := middleware.GenerateRefreshToken()
+	if err != nil {
+		return "", err
+	}
+	rt := model.RefreshToken{
+		UserID:    userID,
+		TokenHash: hash,
+		ExpiresAt: time.Now().Add(middleware.RefreshTokenTTL),
+	}
+	if err := h.DB.Create(&rt).Error; err != nil {
+		return "", err
+	}
+	return raw, nil
+}
+
+// Refresh 用长期刷新令牌换取新的访问令牌，并轮换刷新令牌（滑动续期）
+func (h *Handler) Refresh(c *gin.Context) {
+	var req struct {
+		RefreshToken string `json:"refresh_token"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil || req.RefreshToken == "" {
+		h.fail(c, http.StatusBadRequest, "缺少登录凭证")
+		return
+	}
+	oldHash := middleware.HashToken(req.RefreshToken)
+	var rt model.RefreshToken
+	if err := h.DB.Where("token_hash = ?", oldHash).First(&rt).Error; err != nil {
+		h.fail(c, http.StatusUnauthorized, "登录已过期，请重新登录")
+		return
+	}
+	if time.Now().After(rt.ExpiresAt) {
+		h.DB.Delete(&model.RefreshToken{}, "id = ?", rt.ID)
+		h.fail(c, http.StatusUnauthorized, "登录已过期，请重新登录")
+		return
+	}
+	var user model.User
+	if err := h.DB.First(&user, "id = ?", rt.UserID).Error; err != nil {
+		h.DB.Delete(&model.RefreshToken{}, "id = ?", rt.ID)
+		h.fail(c, http.StatusUnauthorized, "用户不存在，请重新登录")
+		return
+	}
+	raw, newHash, err := middleware.GenerateRefreshToken()
+	if err != nil {
+		h.fail(c, http.StatusInternalServerError, "登录凭证生成失败，请重试")
+		return
+	}
+	// 原子轮换：旧令牌只能使用一次，防止重放
+	err = h.DB.Transaction(func(tx *gorm.DB) error {
+		res := tx.Where("id = ? AND token_hash = ?", rt.ID, oldHash).Delete(&model.RefreshToken{})
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return gorm.ErrRecordNotFound
+		}
+		return tx.Create(&model.RefreshToken{
+			UserID:    user.ID,
+			TokenHash: newHash,
+			ExpiresAt: time.Now().Add(middleware.RefreshTokenTTL),
+		}).Error
+	})
+	if err != nil {
+		if err == gorm.ErrRecordNotFound {
+			h.fail(c, http.StatusUnauthorized, "登录已过期，请重新登录")
+			return
+		}
+		h.fail(c, http.StatusInternalServerError, "登录凭证生成失败，请重试")
+		return
+	}
+	token, err := middleware.GenerateToken(&user)
+	if err != nil {
+		h.fail(c, http.StatusInternalServerError, "登录凭证生成失败，请重试")
+		return
+	}
+	// 顺手清理该用户已过期的刷新令牌
+	h.DB.Where("user_id = ? AND expires_at < ?", user.ID, time.Now()).Delete(&model.RefreshToken{})
+	c.JSON(http.StatusOK, gin.H{"token": token, "refresh_token": raw, "user": user})
+}
+
+// Logout 注销当前设备的刷新令牌
+func (h *Handler) Logout(c *gin.Context) {
+	var req struct {
+		RefreshToken string `json:"refresh_token"`
+	}
+	if err := c.ShouldBindJSON(&req); err == nil && req.RefreshToken != "" {
+		h.DB.Where("token_hash = ?", middleware.HashToken(req.RefreshToken)).Delete(&model.RefreshToken{})
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "ok"})
 }
 
 func (h *Handler) Me(c *gin.Context) {
@@ -162,8 +258,9 @@ func validatePassword(p string) string {
 func (h *Handler) ChangePassword(c *gin.Context) {
 	claims := c.MustGet("claims").(*middleware.Claims)
 	var req struct {
-		OldPassword string `json:"old_password"`
-		NewPassword string `json:"new_password"`
+		OldPassword  string `json:"old_password"`
+		NewPassword  string `json:"new_password"`
+		RefreshToken string `json:"refresh_token"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		h.fail(c, http.StatusBadRequest, "请求格式不正确")
@@ -188,6 +285,12 @@ func (h *Handler) ChangePassword(c *gin.Context) {
 		return
 	}
 	h.DB.Model(&user).Update("password_hash", string(hash))
+	// 改密后让其它设备上的登录态失效，仅保留当前设备
+	q := h.DB.Where("user_id = ?", user.ID)
+	if req.RefreshToken != "" {
+		q = q.Where("token_hash <> ?", middleware.HashToken(req.RefreshToken))
+	}
+	q.Delete(&model.RefreshToken{})
 	c.JSON(http.StatusOK, gin.H{"message": "ok"})
 }
 
@@ -266,6 +369,9 @@ func (h *Handler) DeleteUser(c *gin.Context) {
 		}
 		return tx.Delete(&model.User{}, "id = ?", id).Error
 	})
+	if err == nil {
+		h.DB.Where("user_id = ?", id).Delete(&model.RefreshToken{})
+	}
 	if err != nil {
 		h.fail(c, http.StatusInternalServerError, "删除失败，请重试")
 		return

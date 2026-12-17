@@ -15,7 +15,7 @@
 - **健康提醒**：驱虫/疫苗/洗澡等周期提醒（每月/每季/每年/自定义），完成自动推进下个周期，月历视图标注提醒日期
 - **日志**：行为/健康/其他分类的时间线日志
 - **用户与数据隔离**：每个账号拥有并只能管理自己的宠物（含档案、喂养、提醒、日志）；管理员额外可管理用户与系统设置，管理端接口不对成员开放
-- **账号安全**：密码强度校验（8 位以上、含字母和数字）、连续 5 次登录失败锁定 15 分钟、JWT 24 小时有效
+- **账号安全**：密码强度校验（8 位以上、含字母和数字）、连续 5 次登录失败锁定 15 分钟；访问令牌 24 小时有效，另有 60 天滑动续期的刷新令牌，过期自动静默续期（动态域名/IP 切换或短暂断网不会导致掉线重登），改密后其它设备登录态自动失效
 - **通知与备份**：提醒到期触发 Webhook（未配置则写入 `data/alerts.log`）、一键备份 SQLite 数据库
 
 ## 部署（Docker，推荐）
@@ -76,7 +76,7 @@ npx cap open android     # 或 cd android && ./gradlew assembleDebug
 
 ## API 概览
 
-- 认证：`POST /api/auth/login`、`GET /api/auth/me`、`PUT /api/auth/password`
+- 认证：`POST /api/auth/login`、`POST /api/auth/refresh`、`POST /api/auth/logout`、`GET /api/auth/me`、`PUT /api/auth/password`
 - 宠物：`GET/POST /api/pets`、`GET/PUT/DELETE /api/pets/:id`、`POST /api/pets/:id/avatar`
 - 喂养：`POST/GET /api/pets/:id/feeds`、`DELETE /api/feeds/:id`
 - 提醒：`POST/GET /api/pets/:id/reminders`、`PUT/DELETE /api/reminders/:id`、`POST /api/reminders/:id/complete`

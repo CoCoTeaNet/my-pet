@@ -22,7 +22,15 @@ const router = useRouter()
 
 const roleText = computed(() => (auth.user?.role === 'admin' ? '管理员' : '成员'))
 
-function logout() {
+async function logout() {
+  const refreshToken = localStorage.getItem('my-pet-refresh')
+  if (refreshToken) {
+    try {
+      await api.post('/auth/logout', { refresh_token: refreshToken })
+    } catch {
+      // 注销远端失败不影响本地退出
+    }
+  }
   auth.clear()
   router.replace('/login')
 }
@@ -106,7 +114,11 @@ async function changePwd() {
   if (pwdErrors.old || pwdErrors.next || pwdErrors.confirm || pwdSubmitting.value) return
   pwdSubmitting.value = true
   try {
-    await api.put('/auth/password', { old_password: pwd.old, new_password: pwd.next })
+    await api.put('/auth/password', {
+      old_password: pwd.old,
+      new_password: pwd.next,
+      refresh_token: localStorage.getItem('my-pet-refresh') || '',
+    })
     ui.showBanner('已保存')
     pwd.old = ''
     pwd.next = ''

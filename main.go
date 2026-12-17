@@ -47,6 +47,8 @@ func main() {
 	api := r.Group("/api")
 	api.GET("/ping", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"message": "pong"}) })
 	api.POST("/auth/login", h.Login)
+	api.POST("/auth/refresh", h.Refresh)
+	api.POST("/auth/logout", h.Logout)
 	api.GET("/files/avatars/:name", h.ServeAvatar)
 
 	auth := api.Group("", middleware.RequireAuth())

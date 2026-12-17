@@ -24,7 +24,7 @@ func openTestDB() (*gorm.DB, error) {
 		return nil, err
 	}
 	if err := g.AutoMigrate(&model.Pet{}, &model.FeedRecord{}, &model.Reminder{},
-		&model.LogEntry{}, &model.User{}, &model.Setting{}); err != nil {
+		&model.LogEntry{}, &model.User{}, &model.RefreshToken{}, &model.Setting{}); err != nil {
 		return nil, err
 	}
 	g.Create(&model.Setting{ID: 1, ReminderIntervalMinutes: 1, BackupPath: "./data/backups"})
@@ -42,9 +42,13 @@ func setupTest(t *testing.T) (*Handler, *gin.Engine) {
 	r := gin.New()
 
 	api := r.Group("/api")
+	api.POST("/auth/login", h.Login)
+	api.POST("/auth/refresh", h.Refresh)
+	api.POST("/auth/logout", h.Logout)
 	auth := api.Group("", middleware.RequireAuth())
 	{
 		auth.GET("/auth/me", h.Me)
+		auth.PUT("/auth/password", h.ChangePassword)
 		auth.PUT("/auth/featured-pet", h.SetFeaturedPet)
 		auth.GET("/pets", h.ListPets)
 		auth.GET("/pets/:id", h.GetPet)

@@ -83,6 +83,21 @@ type User struct {
 	CreatedAt     time.Time `json:"created_at"`
 }
 
+type RefreshToken struct {
+	ID        string    `gorm:"primaryKey;size:36" json:"-"`
+	UserID    string    `gorm:"index;size:36;not null" json:"-"`
+	TokenHash string    `gorm:"uniqueIndex;size:64;not null" json:"-"`
+	ExpiresAt time.Time `gorm:"index" json:"expires_at"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+func (r *RefreshToken) BeforeCreate(tx *gorm.DB) error {
+	if r.ID == "" {
+		r.ID = NewID()
+	}
+	return nil
+}
+
 type Setting struct {
 	ID                      uint       `gorm:"primaryKey" json:"-"`
 	WebhookURL              string     `gorm:"size:500" json:"webhook_url"`

@@ -101,7 +101,7 @@ async function submit() {
       username: form.username.trim(),
       password: form.password,
     })
-    auth.setAuth(data.token, data.user)
+    auth.setAuth(data.token, data.user, data.refresh_token)
     syncNotifications().catch(() => {})
     const redirect = (route.query.redirect as string) || '/'
     router.replace(redirect)

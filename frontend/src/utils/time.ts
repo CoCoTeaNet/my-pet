@@ -77,8 +77,14 @@ export function ageText(s?: string | null): string {
 }
 
 export function genderText(g?: string | null): string {
-  if (g === 'male') return '公'
-  if (g === 'female') return '母'
+  if (g === 'male') return '男孩'
+  if (g === 'female') return '女孩'
+  return ''
+}
+
+export function genderSymbol(g?: string | null): string {
+  if (g === 'male') return '♂'
+  if (g === 'female') return '♀'
   return ''
 }
 
